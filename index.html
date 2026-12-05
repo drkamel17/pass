@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="UTF-8">
+    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#667eea">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -34,7 +34,7 @@
                     <label for="password">Mot de passe</label>
                     <div class="password-input">
                         <input type="password" id="password" required placeholder="Mot de passe">
-                        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('password')">
+                        <button type="button" class="toggle-password" id="togglePasswordBtn">
                             <svg class="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                                 <circle cx="12" cy="12" r="3"/>
@@ -46,7 +46,7 @@
                     <label for="masterPassword">Mot de passe maître</label>
                     <div class="password-input">
                         <input type="password" id="masterPassword" required placeholder="Mot de passe maître">
-                        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('masterPassword')">
+                        <button type="button" class="toggle-password" id="toggleMasterPasswordBtn">
                             <svg class="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                                 <circle cx="12" cy="12" r="3"/>
@@ -68,59 +68,22 @@
                     <div id="resetError" class="alert error hidden"></div>
                     <div id="resetSuccess" class="alert success hidden"></div>
                     <button type="submit" class="btn-primary" id="resetSubmitBtn">Envoyer le lien</button>
-                    <button type="button" class="btn-link" onclick="showLoginForm()">Retour à la connexion</button>
+                    <button type="button" class="btn-link" id="backToLoginBtn">Retour à la connexion</button>
                 </form>
             </div>
 
             <p class="auth-switch">
-                <a href="#" onclick="showForgotPassword()">Mot de passe oublié?</a>
+                <a href="#" id="forgotPasswordLink">Mot de passe oublié?</a>
                 <span class="divider">|</span>
                 Pas de compte? <a href="signup.html">Créer un compte</a>
             </p>
         </div>
     </div>
 
+    <script src="js/keyring.js"></script>
     <script src="js/supabase.js"></script>
     <script src="js/crypto.js"></script>
     <script src="js/auth.js"></script>
-    <script>
-        // Check if URL has password reset token - redirect to reset-password.html
-        const hashParams = new URLSearchParams(window.location.hash.substring(1));
-        const type = hashParams.get('type');
-        const accessToken = hashParams.get('access_token');
-        
-        if (type === 'recovery' && accessToken) {
-            console.log('Password reset token detected, redirecting...');
-            window.location.href = 'reset-password.html' + window.location.hash;
-            // Stop execution
-            throw new Error('Redirecting to password reset page');
-        }
-        
-        // Check if already logged in
-        if (localStorage.getItem('user_id')) {
-            window.location.href = 'dashboard.html';
-        }
-        
-        // Check for password reset success message
-        const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.get('message') === 'password_updated') {
-            const successDiv = document.getElementById('successMessage');
-            successDiv.textContent = '✓ Mot de passe mis à jour! Veuillez vous connecter avec votre nouveau mot de passe.';
-            successDiv.classList.remove('hidden');
-            
-            // Clean URL
-            window.history.replaceState({}, document.title, window.location.pathname);
-        }
-        
-        // Check for account deletion message
-        if (urlParams.get('message') === 'mots_de_passe_supprimes') {
-            const successDiv = document.getElementById('successMessage');
-            successDiv.innerHTML = '✓ Vos mots de passe ont été supprimés!<br><small style="display:block;margin-top:10px;">Pour supprimer définitivement votre compte Supabase, allez dans Supabase Dashboard → Authentication → Users et supprimez votre compte manuellement.</small>';
-            successDiv.classList.remove('hidden');
-            
-            // Clean URL
-            window.history.replaceState({}, document.title, window.location.pathname);
-        }
-    </script>
+    <script src="js/index-init.js"></script>
 </body>
 </html>

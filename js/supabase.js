@@ -42,7 +42,6 @@ async function supabaseFetch(endpoint, options = {}) {
         
         return data ? JSON.parse(data) : null;
     } catch (error) {
-        console.error('Supabase fetch error:', error);
         throw error;
     }
 }
@@ -71,11 +70,8 @@ const auth = {
         localStorage.setItem('user_id', data.user.id);
         localStorage.setItem('email', email);
         
-        console.log('Login successful, user_id:', data.user.id);
-        
-        // Also fetch full user info to confirm
-        const userInfo = await auth.getUser();
-        console.log('Full user info:', userInfo);
+        // Confirm session token validity
+        await auth.getUser();
         
         return data;
     },
@@ -115,30 +111,28 @@ const auth = {
             })
         });
         
-        console.log('Password reset requested for:', email);
-        console.log('Redirect URL will be:', baseUrl + '/reset-password.html');
-        
-        // Supabase returns success even if email doesn't exist (security)
-        // to prevent email enumeration
         return { success: true, message: 'Si ce compte existe, un email de réinitialisation a été envoyé.' };
     },
     
     async signOut() {
-        const response = await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
-            method: 'POST',
-            headers: {
-                'apikey': SUPABASE_KEY,
-                'Authorization': `Bearer ${localStorage.getItem('access_token')}`
-            }
-        });
+        try {
+            await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+                method: 'POST',
+                headers: {
+                    'apikey': SUPABASE_KEY,
+                    'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+                }
+            });
+        } catch (e) {
+            // Silence network error on logout
+        }
         
-        // Clear local storage regardless of response
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-        localStorage.removeItem('user_id');
-        localStorage.removeItem('masterKey');
+        // Clear local session storage completely (FIX-16)
+        if (typeof Keyring !== 'undefined') Keyring.lock();
+        sessionStorage.clear();
+        ['access_token', 'refresh_token', 'user_id', 'email'].forEach(k => localStorage.removeItem(k));
         
-        return response.ok;
+        return true;
     },
     
     async getUser() {
@@ -161,13 +155,10 @@ const auth = {
 const passwords = {
     async getAll() {
         const userId = localStorage.getItem('user_id');
-        console.log('passwords.getAll - userId:', userId);
         if (!userId) return [];
         
         // Order alphabetically by site_name
-        const result = await supabaseFetch(`passwords?user_id=eq.${userId}&order=site_name.asc`);
-        console.log('passwords.getAll - result:', result);
-        return result;
+        return await supabaseFetch(`passwords?user_id=eq.${userId}&order=site_name.asc`);
     },
     
     async create(data) {

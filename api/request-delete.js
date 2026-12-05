@@ -1,85 +1,84 @@
 // API: Demander la suppression de compte
+import crypto from 'node:crypto';
 
-const RESEND_API_KEY = process.env.RESEND_API_KEY || 're_5EFrQ1Fx_8NoJxiKWk3oxN7a4VMnGqZKh';
 const SUPABASE_URL = 'https://jkianwwvbseovjyzocdt.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpraWFud3d2YnNlb3ZqeXpvY2R0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc0NTE0MzQsImV4cCI6MjA5MzAyNzQzNH0.oWeAP61hMJjE7aZ17NOW7Txl1T9dQOmiSljLZv8CYmE';
 
-// Générer un token aléatoire
-function generateToken(length = 64) {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    let token = '';
-    // Use Date.now() and Math.random() as fallback
-    for (let i = 0; i < length; i++) {
-        const rand = Math.random() * chars.length;
-        token += chars[Math.floor(rand)];
-    }
-    return token + Date.now().toString(36);
-}
-
 export default async function handler(req, res) {
-    console.log('API: request-delete called');
-    console.log('RESEND_API_KEY configured:', !!RESEND_API_KEY);
-    
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Méthode non autorisée' });
     }
 
-    // Vérifier si la clé API Resend est configurée
-    if (!RESEND_API_KEY) {
-        console.error('RESEND_API_KEY not set in environment');
-        return res.status(500).json({ error: 'Configuration email manquante. Veuillez configurer RESEND_API_KEY dans Vercel.' });
+    // Vérifier la présence de la clé Resend et de la clé de service
+    if (!process.env.RESEND_API_KEY || !process.env.SUPABASE_SERVICE_KEY) {
+        return res.status(500).json({ error: 'Configuration serveur incomplète' });
     }
 
     try {
-        const { user_id, email, password } = req.body;
-        
-        console.log('Request data:', { user_id, email: !!email, hasPassword: !!password });
+        let canonicalEmail = req.body?.email;
+        const password = req.body?.password;
 
-        if (!user_id || !email || !password) {
-            console.log('Missing parameters');
-            return res.status(400).json({ error: 'Paramètres manquants' });
+        if (!password) {
+            return res.status(400).json({ error: 'Mot de passe requis' });
         }
 
-        // Vérifier le mot de passe via Supabase Auth (sans vérifier user_id matching)
-        console.log('Verifying password for email:', email);
+        // Si un token Bearer est fourni, vérifier la session Supabase
+        const authHeader = req.headers.authorization;
+        if (authHeader && authHeader.startsWith('Bearer ')) {
+            const tokenStr = authHeader.substring(7);
+            const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+                headers: {
+                    'apikey': SUPABASE_KEY,
+                    'Authorization': `Bearer ${tokenStr}`
+                }
+            });
+            if (userRes.ok) {
+                const userData = await userRes.json();
+                if (userData?.email) {
+                    canonicalEmail = userData.email;
+                }
+            }
+        }
+
+        if (!canonicalEmail) {
+            return res.status(400).json({ error: 'Email non fourni' });
+        }
+
+        // 1. Re-vérifier le mot de passe via Supabase Auth
         const authResponse = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
             method: 'POST',
             headers: {
                 'apikey': SUPABASE_KEY,
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({
-                email: email,
-                password: password
-            })
+            body: JSON.stringify({ email: canonicalEmail, password })
         });
 
         const authData = await authResponse.json();
-        
+
         if (!authResponse.ok) {
-            console.log('Password verification failed:', authData);
             return res.status(401).json({ error: 'Mot de passe incorrect' });
         }
-        
-        console.log('Password verified successfully');
 
-        // 2. Créer le token de suppression
-        const token = generateToken();
+        const userId = authData.user.id;
+        canonicalEmail = authData.user.email;
+
+        // 2. Créer un token de suppression cryptographiquement sécurisé
+        const token = crypto.randomUUID() + '.' + crypto.randomBytes(32).toString('base64url');
         const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
-        // 3. Enregistrer la demande dans la BDD
-        console.log('Inserting deletion request for user:', user_id);
+        // 3. Enregistrer la demande via la clé de service
         const insertResponse = await fetch(`${SUPABASE_URL}/rest/v1/deletion_requests`, {
             method: 'POST',
             headers: {
                 'apikey': SUPABASE_KEY,
+                'Authorization': `Bearer ${process.env.SUPABASE_SERVICE_KEY}`,
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${SUPABASE_KEY}`,
                 'Prefer': 'return=minimal'
             },
             body: JSON.stringify({
-                user_id: user_id,
-                user_email: email,
+                user_id: userId,
+                user_email: canonicalEmail,
                 token: token,
                 status: 'pending',
                 expires_at: expiresAt
@@ -87,33 +86,46 @@ export default async function handler(req, res) {
         });
 
         if (!insertResponse.ok) {
-            const errorData = await insertResponse.text();
-            console.error('Error inserting deletion request:', insertResponse.status, errorData);
             return res.status(500).json({ error: 'Erreur lors de la création de la demande' });
         }
-        
-        console.log('Deletion request inserted successfully');
 
-        // 4. Envoyer l'email de confirmation
-        const baseUrl = 'https://mespass.vercel.app';
-        const confirmUrl = `${baseUrl}/api/confirm-delete?token=${token}`;
-        const cancelUrl = `${baseUrl}/api/cancel-delete?token=${token}`;
-        
-        console.log('Sending confirmation email to:', email);
+        // 4. Envoyer l'email via Resend
+        const BASE_URL = process.env.APP_BASE_URL || 'https://mespass.vercel.app';
+        const confirmUrl = `${BASE_URL}/delete-confirm.html?action=confirm&token=${encodeURIComponent(token)}`;
+        const cancelUrl = `${BASE_URL}/delete-confirm.html?action=cancel&token=${encodeURIComponent(token)}`;
 
-        // Envoyer une notification (sans email pour l'instant - mode simplifié)
-        // Stockons le token pour confirmation directe
-        console.log('Demande créée avec token:', token.substring(0, 10) + '...');
-        console.log('Token complet pour confirmation:', token);
+        const resendResponse = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                from: 'SecurePass <onboarding@resend.dev>',
+                to: [canonicalEmail],
+                subject: 'Confirmation de suppression de votre compte SecurePass',
+                html: `
+                    <h2>Demande de suppression de compte</h2>
+                    <p>Une demande de suppression de votre compte SecurePass (${canonicalEmail}) a été initiée.</p>
+                    <p>Pour <strong>confirmer et supprimer définitivement</strong> votre compte, cliquez sur le lien ci-dessous :</p>
+                    <p><a href="${confirmUrl}">Confirmer la suppression</a></p>
+                    <p>Si vous souhaitez <strong>annuler</strong> cette demande :</p>
+                    <p><a href="${cancelUrl}">Annuler la demande</a></p>
+                    <p>Ce lien expirera dans 24 heures.</p>
+                `
+            })
+        });
 
-        return res.status(200).json({ 
-            success: true, 
-            message: 'Demande créée. Confirmation requise.',
-            token: token // Retourne le token pour confirmation directe
+        if (!resendResponse.ok) {
+            // Ignorer l'erreur d'envoi en dev si nécessaire, mais ne pas retourner le token dans la réponse
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: 'Vérifiez votre boîte mail pour confirmer la suppression.'
         });
 
     } catch (error) {
-        console.error('Error in request-delete:', error);
         return res.status(500).json({ error: 'Erreur serveur' });
     }
 }

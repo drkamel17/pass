@@ -33,8 +33,8 @@
                 <div class="form-group">
                     <label for="password">Mot de passe</label>
                     <div class="password-input">
-                        <input type="password" id="password" required placeholder="Mot de passe" minlength="6">
-                        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('password')">
+                        <input type="password" id="password" required placeholder="Mot de passe" minlength="12">
+                        <button type="button" class="toggle-password">
                             <svg class="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                                 <circle cx="12" cy="12" r="3"/>
@@ -45,8 +45,8 @@
                 <div class="form-group">
                     <label for="confirmPassword">Confirmer le mot de passe</label>
                     <div class="password-input">
-                        <input type="password" id="confirmPassword" required placeholder="Confirmer le mot de passe">
-                        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('confirmPassword')">
+                        <input type="password" id="confirmPassword" required placeholder="Confirmer le mot de passe" minlength="12">
+                        <button type="button" class="toggle-password">
                             <svg class="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                                 <circle cx="12" cy="12" r="3"/>
@@ -57,15 +57,15 @@
                 <div class="form-group">
                     <label for="masterPassword">Mot de passe maître</label>
                     <div class="password-input">
-                        <input type="password" id="masterPassword" required placeholder="Mot de passe maître" minlength="8">
-                        <button type="button" class="toggle-password" onclick="togglePasswordVisibility('masterPassword')">
+                        <input type="password" id="masterPassword" required placeholder="Mot de passe maître" minlength="12">
+                        <button type="button" class="toggle-password">
                             <svg class="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                                 <circle cx="12" cy="12" r="3"/>
                             </svg>
                         </button>
                     </div>
-                    <small>Minimum 8 caractères</small>
+                    <small>Minimum 12 caractères</small>
                 </div>
                 <button type="submit" class="btn-primary" id="submitBtn">Créer un compte</button>
             </form>
@@ -76,14 +76,10 @@
         </div>
     </div>
 
+    <script src="js/keyring.js"></script>
     <script src="js/supabase.js"></script>
     <script src="js/crypto.js"></script>
     <script src="js/auth.js"></script>
-    <script>
-        // Check if already logged in
-        if (localStorage.getItem('user_id')) {
-            window.location.href = 'dashboard.html';
-        }
-    </script>
+    <script src="js/signup-init.js"></script>
 </body>
 </html>

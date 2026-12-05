@@ -17,5 +17,5 @@ def serve_static(filename):
     return send_from_directory(BASE_DIR, filename)
 
 if __name__ == '__main__':
-    print("🟢 Flask server running at http://localhost:8000")
-    app.run(host='0.0.0.0', port=8000, debug=True)
+    print("🟢 Flask server running at http://127.0.0.1:8000")
+    app.run(host='127.0.0.1', port=8000, debug=False)

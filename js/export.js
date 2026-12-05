@@ -1,4 +1,4 @@
-// Export des mots de passe par email
+// Export des mots de passe (téléchargement direct sécurisé côté client)
 
 const EXPORT_COOLDOWN = 24 * 60 * 60 * 1000; // 24 heures en millisecondes
 
@@ -66,16 +66,11 @@ function generateExportContent(passwords, format) {
     return '';
 }
 
-// Convertir string en base64
-function stringToBase64(str) {
-    return btoa(unescape(encodeURIComponent(str)));
-}
-
 // Exporter les mots de passe - Download direct
 async function exportPasswords(format) {
     const email = localStorage.getItem('email');
     const userId = localStorage.getItem('user_id');
-    const masterKey = localStorage.getItem('masterKey');
+    const masterKey = (typeof Keyring !== 'undefined') ? Keyring.get() : null;
     
     if (!email || !userId) {
         showToast('Erreur: session expirée', 'error');
@@ -83,7 +78,7 @@ async function exportPasswords(format) {
     }
     
     if (!masterKey) {
-        showToast('Erreur: clé maître manquante', 'error');
+        showToast('Erreur: coffre verrouillé. Veuillez vous réauthentifier.', 'error');
         return;
     }
     
@@ -95,7 +90,7 @@ async function exportPasswords(format) {
     }
     
     // Vérifier qu'il y a des mots de passe
-    if (passwordsList.length === 0) {
+    if (!passwordsList || passwordsList.length === 0) {
         showToast('Aucun mot de passe à exporter', 'error');
         return;
     }
@@ -108,7 +103,7 @@ async function exportPasswords(format) {
         
         for (const p of passwordsList) {
             try {
-                const decrypted = await decryptData(p.encrypted_password, masterKey);
+                const decrypted = await decryptData(p.encrypted_password, masterKey, userId);
                 decryptedPasswords.push({
                     site_name: p.site_name,
                     site_url: p.site_url,
@@ -116,7 +111,6 @@ async function exportPasswords(format) {
                     decrypted_password: decrypted || ''
                 });
             } catch (err) {
-                console.error('Erreur déchiffrement:', err);
                 decryptedPasswords.push({
                     site_name: p.site_name,
                     site_url: p.site_url,
@@ -128,13 +122,11 @@ async function exportPasswords(format) {
         
         // Générer le contenu
         const content = generateExportContent(decryptedPasswords, format);
-        const base64Content = stringToBase64(content);
         
         // Nom du fichier
         const timestamp = new Date().toISOString().slice(0, 10);
         const filename = `mots-de-passe-${timestamp}.${format}`;
         
-        // Appeler l'API
         // Créer le fichier et le télécharger directement
         const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
@@ -157,7 +149,6 @@ async function exportPasswords(format) {
         closeExportModal();
         
     } catch (error) {
-        console.error('Export error:', error);
         showToast('Erreur lors de l\'export', 'error');
     }
 }
@@ -185,13 +176,15 @@ function updateExportStatus() {
     const statusText = document.getElementById('exportStatusText');
     
     if (canExport()) {
-        exportBtn.disabled = false;
-        statusText.textContent = '';
+        if (exportBtn) exportBtn.disabled = false;
+        if (statusText) statusText.textContent = '';
     } else {
-        exportBtn.disabled = true;
+        if (exportBtn) exportBtn.disabled = true;
         const remaining = getTimeUntilNextExport();
-        statusText.textContent = `Prochain export dans: ${remaining}`;
-        statusText.style.color = '#dc3545';
+        if (statusText) {
+            statusText.textContent = `Prochain export dans: ${remaining}`;
+            statusText.style.color = '#dc3545';
+        }
     }
 }
 
@@ -199,10 +192,14 @@ function updateExportStatus() {
 async function handleExport(format) {
     const checkbox = document.getElementById('exportConfirmCheckbox');
     
-    if (!checkbox.checked) {
+    if (checkbox && !checkbox.checked) {
         showToast('Veuillez confirmer que vous comprenez les risques', 'error');
         return;
     }
     
     await exportPasswords(format);
 }
+
+window.handleExport = handleExport;
+window.closeExportModal = closeExportModal;
+window.openExportModal = openExportModal;

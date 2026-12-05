@@ -249,6 +249,13 @@ body {
     border: 1px solid #c3e6cb;
 }
 
+.unlock-info {
+    font-size: 14px;
+    color: #6c757d;
+    margin: 0 0 16px;
+    line-height: 1.5;
+}
+
 .hidden {
     display: none !important;
 }

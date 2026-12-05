@@ -1,0 +1,13 @@
+{
+  "name": "securepass",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "eslint": "^9.0.0"
+  },
+  "scripts": {
+    "audit": "npm audit --omit=dev"
+  }
+}

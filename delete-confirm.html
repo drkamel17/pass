@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecurePass - Confirmation de suppression</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="logo">
+                <svg viewBox="0 0 32 32" fill="none" width="48" height="48">
+                    <rect width="32" height="32" rx="8" fill="#667eea"/>
+                    <path d="M16 6L8 10v6c0 5.5 3.4 10.6 8 12 4.6-1.4 8-6.5 8-12v-6l-8-4z" fill="white" fill-opacity="0.9"/>
+                    <circle cx="16" cy="16" r="4" fill="#667eea"/>
+                </svg>
+                <h1 style="margin-top: 15px;">SecurePass</h1>
+                <p id="subtitle">Traitement de votre demande...</p>
+            </div>
+
+            <div id="messageBox" class="alert info">Traitement en cours, veuillez patienter...</div>
+
+            <div style="margin-top: 20px; text-align: center;">
+                <a href="index.html" class="btn-primary" style="display: inline-block; text-decoration: none; padding: 10px 20px;">Retour à l'accueil</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/delete-confirm.js"></script>
+</body>
+</html>

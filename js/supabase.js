@@ -73,7 +73,61 @@ const auth = {
         // Confirm session token validity
         await auth.getUser();
         
+        // Start automatic token refresh
+        auth.startTokenRefresh();
+        
         return data;
+    },
+    
+    // Start automatic token refresh interval
+    startTokenRefresh() {
+        // Refresh token every 30 minutes (before typical 1-hour Supabase expiry)
+        const refreshInterval = setInterval(() => auth.refreshAccessToken(), 30 * 60 * 1000);
+        
+        // Store the interval ID to clear it later if needed
+        localStorage.setItem('token_refresh_interval', refreshInterval.toString());
+    },
+    
+    // Refresh the access token using the refresh token
+    async refreshAccessToken() {
+        const refreshToken = localStorage.getItem('refresh_token');
+        
+        if (!refreshToken) {
+            // No refresh token, stop the interval
+            clearInterval(Number(localStorage.getItem('token_refresh_interval')));
+            localStorage.removeItem('token_refresh_interval');
+            return;
+        }
+        
+        try {
+            const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+                method: 'POST',
+                headers: {
+                    'apikey': SUPABASE_KEY,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ refresh_token: refreshToken })
+            });
+            
+            const data = await response.json();
+            
+            if (!response.ok) {
+                // Refresh token expired or invalid, sign out
+                console.warn('Token refresh failed, signing out');
+                await auth.signOut();
+                return;
+            }
+            
+            // Update the access token
+            localStorage.setItem('access_token', data.access_token);
+            // Optionally refresh the refresh token too if provided
+            if (data.refresh_token) {
+                localStorage.setItem('refresh_token', data.refresh_token);
+            }
+            
+        } catch (error) {
+            console.error('Error refreshing token:', error);
+        }
     },
     
     async signUp(email, password) {

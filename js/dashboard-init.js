@@ -6,6 +6,11 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
     
+    // Start automatic token refresh to prevent session expiry during inactivity
+    if (typeof auth !== 'undefined' && auth.startTokenRefresh) {
+        auth.startTokenRefresh();
+    }
+    
     // Initialize (server-gated via auth.getUser() + Keyring)
     if (typeof initDashboard === 'function') {
         initDashboard();
